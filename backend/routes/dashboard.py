@@ -32,17 +32,15 @@ def listar_citas(barbero_id):
                 'barbero_id': barbero_id
             }))
         
-        # ✅ Agregar nombre del barbero a cada cita
+        nombres_barberos = {
+            str(b['_id']): b['nombre']
+            for b in coleccion_barbero.find({}, {'nombre': 1})
+        }
+
         for cita in citas:
             if 'barbero_id' in cita:
-                try:
-                    barbero_cita = coleccion_barbero.find_one({'_id': ObjectId(cita['barbero_id'])})
-                    if barbero_cita:
-                        cita['barbero_nombre'] = barbero_cita['nombre']
-                except:
-                    cita['barbero_nombre'] = 'Unknown'
-            
-            # Convertir ObjectId a string
+                cita['barbero_nombre'] = nombres_barberos.get(str(cita['barbero_id']), 'Unknown')
+
             cita['_id'] = str(cita['_id'])
         
         return jsonify({

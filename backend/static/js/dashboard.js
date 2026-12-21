@@ -26,7 +26,6 @@ function checkLogin() {
         barberoToken = token;
         barberoName = name;
         showDashboard();
-        loadCitas();
     } else {
         showLogin();
     }
@@ -109,7 +108,6 @@ async function handleLogin(e) {
             localStorage.setItem('barber_name', barberoName);
 
             showDashboard();
-            loadCitas();
         } else {
             showLoginError(data.mensaje || 'Error logging in');
         }
@@ -161,26 +159,21 @@ function showDashboard() {
     .then(data => {
         if (data && data.es_admin) {
             document.getElementById('tabBarberos').style.display = 'block';
-            cargarBarberosAdmin();
 
-            fetch(`${API_URL}/auth/barberos`, {
-                headers: { 'Authorization': `Bearer ${barberoToken}` }
-            })
-            .then(r => r.json())
-            .then(bData => {
-                if (bData.status === 'success') {
-                    const select = document.getElementById('selectBarberoFilter');
-                    document.getElementById('barberoFilterSection').style.display = 'block';
+            cargarBarberosAdmin(data).then(barberos => {
+                if (!barberos) return;
 
-                    bData.barberos.forEach(b => {
-                        const option = document.createElement('option');
-                        option.value = b._id;
-                        option.textContent = b.nombre;
-                        select.appendChild(option);
-                    });
+                const select = document.getElementById('selectBarberoFilter');
+                document.getElementById('barberoFilterSection').style.display = 'block';
 
-                    select.addEventListener('change', filterCitasByBarbero);
-                }
+                barberos.forEach(b => {
+                    const option = document.createElement('option');
+                    option.value = b._id;
+                    option.textContent = b.nombre;
+                    select.appendChild(option);
+                });
+
+                select.addEventListener('change', filterCitasByBarbero);
             });
         }
     })
@@ -831,25 +824,32 @@ function closeModal(modalId) {
 // ==================== ADMIN: GESTIÓN DE BARBEROS ====================
 
 
-function cargarBarberosAdmin() {
-    fetch(`${API_URL}/auth/perfil`, {
-        headers: { 'Authorization': `Bearer ${barberoToken}` }
-    })
-    .then(r => r.json())
-    .then(perfilData => {
-        fetch(`${API_URL}/auth/barberos`, {
+function cargarBarberosAdmin(perfilData) {
+    const perfilPromise = perfilData
+        ? Promise.resolve(perfilData)
+        : fetch(`${API_URL}/auth/perfil`, {
             headers: { 'Authorization': `Bearer ${barberoToken}` }
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.status === 'success') {
-                barberosCache = data.barberos;
-                renderBarberosAdmin(data.barberos, perfilData.barbero_id);
-            }
-        })
-        .catch(e => console.error(e));
-    })
-    .catch(e => console.error(e));
+        }).then(r => r.json());
+
+    return perfilPromise
+        .then(perfil =>
+            fetch(`${API_URL}/auth/barberos`, {
+                headers: { 'Authorization': `Bearer ${barberoToken}` }
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    barberosCache = data.barberos;
+                    renderBarberosAdmin(data.barberos, perfil.barbero_id);
+                    return data.barberos;
+                }
+                return null;
+            })
+        )
+        .catch(e => {
+            console.error(e);
+            return null;
+        });
 }
 
 function openEditBarberoModal(barberoId) {
